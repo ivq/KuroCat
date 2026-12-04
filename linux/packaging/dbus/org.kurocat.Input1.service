@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.kurocat.Input1
+Exec=/usr/bin/false
+User=kurocat-input
+SystemdService=kurocat-input-helper.service

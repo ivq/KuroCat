@@ -95,7 +95,7 @@ Featured free community keyboard themes (`.kurokb`):
 - **macOS says unverified developer or keys don't react:** Right-click `KuroCat.app` → Open on first run; then enable `KuroCat` in **System Settings → Privacy & Security → Input Monitoring** and restart from the top menu bar.
 - **Windows SmartScreen warning:** Indie open-source apps without a paid EV signing certificate may trigger SmartScreen on fresh releases. Verify the SHA-256 hash against GitHub Releases and click **More info → Run anyway**. For games/apps running as Administrator (e.g., some online games or WPS), launch KuroCat as Administrator.
 - **How to add KuroCat to OBS / Douyin / Bilibili Live:** Right-click the cat → Settings → enable **OBS Transparent Window Capture** (or **OBS Green Screen `#00FF00`** + Chroma Key filter) → add a **Window Capture** source in OBS/Livehime/Douyin Live Companion. See full guide at `https://kurocat.cc/obs-guide/`.
-- **UnionTech UOS / Kylin Linux passwordless install:** Download the matching `.tar.gz` (`x86_64` or `arm64`), extract it, and run `bash install.sh` to install to the user directory without `sudo`. On pure Wayland, run `sudo usermod -aG input $USER` once and re-login.
+- **UnionTech UOS / Kylin Linux passwordless install:** Download the matching `.tar.gz` (`x86_64` or `arm64`), extract it, and run `bash install.sh` to install the GUI into the user directory without `sudo`. For global input on Wayland, run `sudo bash install-input-helper.sh` once, then approve KuroCat's Polkit prompt. The user's account does not need to join the `input` group.
 
 ---
 

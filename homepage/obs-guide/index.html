@@ -255,7 +255,7 @@
             <ul>
               <li><strong>Windows SmartScreen：</strong>个人开源软件未购买商业签名证书，比对官网与 GitHub Release 的 SHA-256 一致后点「更多信息 → 仍要运行」即可。</li>
               <li><strong>统信 UOS / 银河麒麟免密码安装：</strong>下载对应架构（amd64 / arm64）的 <span class="guide-code">.tar.gz</span> 解压后执行 <span class="guide-code">bash install.sh</span> 即可免 sudo 安装到用户目录。</li>
-              <li><strong>纯 Wayland 会话：</strong>执行一次 <span class="guide-code">sudo usermod -aG input $USER</span> 并重新登录即可开启内核级硬件监听。</li>
+              <li><strong>纯 Wayland 会话：</strong>AUR 和 .deb 软件包会安装独立的 Polkit 授权 helper；便携 tarball 用户执行一次 <span class="guide-code">sudo bash install-input-helper.sh</span>，再批准 KuroCat 的授权提示即可。用户账户无需加入 input 组。</li>
             </ul>
           </article>
         </div>

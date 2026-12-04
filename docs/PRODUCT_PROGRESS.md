@@ -52,6 +52,7 @@
 
 | 优先级 | 状态 | 问题描述与明确要求 | 涉及端 | 备注 |
 |---|---|---|---|---|
+| **P1** | 🟡 已补 logind session ID 回退、Polkit action owner、回复签名及 unix-process subject 修复，待 Linux 实机复测 | **Wayland 输入权限分离**：Wayland 下 GUI 始终通过 Polkit helper 获取输入状态，不因活动会话 ACL 或用户组权限而直接打开 evdev；专用服务账户读取当前 active、未锁定 Wayland seat 的键鼠状态，仅转发有限动画状态，并处理热插拔、锁屏/切换会话与断开清理。 | Linux | Arch KDE 实测依次发现：GUI PID 不属于 logind session scope；非 root helper 需声明为 action owner 才能查询另一 UID；`CheckAuthorization` 回复是外层元组包裹 `AuthorizationResult`；system-bus-name subject 无认证挑战，而同 PID 的 `pkcheck --process` 可成功。现改用含 PID 与进程 start-time 的 `unix-process` subject。Arch KDE 用户确认输入授权及 helper 路径可用，锁屏、切换会话和热插拔仍待复测；方案见工作区 `KuroCat-Wayland-Input-Privilege-Separation.md`。 |
 | **P0** | 🟢 已纳入 v1.7.2 | **Linux/Wayland 全屏检测崩溃（#111）**：`isOtherWindowFullscreen()` 两次 `XGetWindowProperty` 调用加上 `gdk_x11_display_error_trap_push/pop` 并释放失败时的属性缓存，避免 XWayland 瞬态窗口触发 `BadWindow` SIGTRAP。 | Linux | 待原环境复测 |
 | **P1** | 🟢 已纳入 v1.7.2 | **Wayland 桌面光标冻结与 Windows 布局重键（#110 / #112）**：Linux `XQueryPointer` 无子窗口（`child == 0`）时仍采纳变化的根坐标；Windows `pollAsyncFallback` 按前台线程 `HKL` 解析主键区 VK，避免 Colemak 等自定义布局出现重复键与持键提前释放。 | Linux / Windows | 已添加键盘回归，待原环境复测 |
 | **P1** | 🟢 已纳入 v1.7.2（待实机复测） | **跨不同 DPI 外接显示器拖拽时窗口弹回原屏（#94 / #97）**：Windows 拖拽跨越不同 DPI 显示器时，`WM_DPICHANGED` 不再调用 `applyWindowScaleAndPosition` 读取尚未保存的旧 `settings.posX/posY`；仅在 `obsCaptureMode == 2`（原生边框绿幕窗口）下按当前画布位置重算外框。 | Windows | PR [#104](https://github.com/chanke17/KuroCat/pull/104) |

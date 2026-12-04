@@ -52,7 +52,7 @@ KuroCat 是一只蹲在桌面上、守着小键盘和鼠标的小黑猫。它会
 
 - **macOS**：双层 `IOHIDManager`（内核 HID 硬件层）+ `CGEventTap`，不受中英文输入法干扰，完整支持 `WASD` 长按、组合键、独立修饰键（`⌘ ⇧ ⌥ ⌃ Fn`）、方向键与 `F1–F12`。
 - **Windows**：原生 `Raw Input API (RIDEV_INPUTSINK)` 硬件扫描码监听，支持 DirectX / Vulkan 游戏内按键与锁视角鼠标微动。
-- **Linux & 统信 UOS / 麒麟**：双层 `XInput2` + 内核 `evdev`，**UOS / Deepin / Ubuntu X11 下双击即用、免 `sudo`**；纯 Wayland 加入 `input` 组即可开启硬件级监听。
+- **Linux & 统信 UOS / 麒麟**：双层 `XInput2` + 内核 `evdev`，**UOS / Deepin / Ubuntu X11 下双击即用、免 `sudo`**；Wayland 软件包使用单独的 Polkit 授权 helper，只向桌面程序转发映射后的动画状态，用户账户无需加入 `input` 组。
 
 ## 它能做什么
 
@@ -144,12 +144,12 @@ cmake -B build && cmake --build build --config Release
 <details>
 <summary>❓ Linux / Wayland / 龙芯源码编译说明</summary>
 
-- **Wayland 会话**：执行一次 `sudo usermod -aG input $USER` 并重新登录即可启用 `evdev` 内核级监听。
+- **Wayland 会话**：AUR 和 `.deb` 软件包会安装单独的 helper，需要时弹出授权提示。免 sudo tarball 用户可执行一次 `sudo bash install-input-helper.sh`，之后启动 KuroCat 并批准 Polkit 授权；用户账户无需加入 `input` 组。
 - **麒麟安装被拦截**：「安全中心 → 应用保护 / 应用执行控制」设为「警告」或「关闭」，或改用免密码 `install.sh`。
 - **性能优化**：默认采用省电自适应帧率（30 / 20 / 10 fps），低配设备建议保持关闭菜单中的「高帧率 60fps」。
 - **源码编译（含 LoongArch / MIPS）**：
   ```bash
-  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev
+  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev
   cd linux && chmod +x build.sh build_deb.sh
   ./build.sh        # 编译可执行文件
   ./build_deb.sh    # 一键打包 .deb 安装包

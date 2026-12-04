@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>KuroCat</vendor>
+  <vendor_url>https://github.com/chanke17/KuroCat</vendor_url>
+  <action id="org.kurocat.input.acquire">
+    <description>Read keyboard and mouse state for KuroCat</description>
+    <description xml:lang="zh_CN">允许 KuroCat 读取键盘和鼠标状态</description>
+    <description xml:lang="ru">Разрешить KuroCat читать состояние клавиатуры и мыши</description>
+    <message>KuroCat needs to read supported keyboard and mouse state to animate the desktop pet.</message>
+    <message xml:lang="zh_CN">KuroCat 需要读取受支持的键盘和鼠标状态，以驱动桌面宠物动画。</message>
+    <message xml:lang="ru">KuroCat требуется читать поддерживаемые состояния клавиатуры и мыши для анимации питомца.</message>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:kurocat-input</annotate>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

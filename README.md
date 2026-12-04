@@ -52,7 +52,7 @@ KuroCat is a black cat that sits on your desktop in front of a tiny keyboard and
 
 - **macOS** — dual-layer `IOHIDManager` (kernel HID) + `CGEventTap`, unaffected by IME switching. Handles held `WASD`, combos, standalone modifiers (`⌘ ⇧ ⌥ ⌃ Fn`), arrow keys and `F1–F12`.
 - **Windows** — `Raw Input API (RIDEV_INPUTSINK)` hardware scan codes, so keystrokes and mouse micro-movements still register inside DirectX / Vulkan games.
-- **Linux & UOS / Kylin** — dual-layer `XInput2` + kernel `evdev`. **Works without `sudo` on UOS / Deepin / Ubuntu X11**; on Wayland, add your user to the `input` group.
+- **Linux & UOS / Kylin** — dual-layer `XInput2` + kernel `evdev`. **Works without `sudo` on UOS / Deepin / Ubuntu X11**; Wayland packages use a separate, Polkit-authorized helper that relays only mapped animation state, so your user does not need `input` group membership.
 
 ## What it does
 
@@ -144,11 +144,11 @@ Supports **Ubuntu 20.04+ / Debian 11+ / Deepin / UOS / Kylin / Arch / Fedora**:
 <details>
 <summary>❓ Linux / Wayland / Build from Source</summary>
 
-- **Wayland sessions**: Run `sudo usermod -aG input $USER` once and re-login to enable kernel-level `evdev` capture.
+- **Wayland sessions**: AUR and `.deb` packages install a separate helper that asks for authorization when needed. For the no-sudo tarball, run `sudo bash install-input-helper.sh` once; then launch KuroCat and approve its Polkit prompt. Your user account does not need to join the `input` group.
 - **Kylin blocks `.deb` install?** Set *Security Center → App Protection / Execution Control* to Warn or Off, or use `install.sh`.
 - **Build from source (including LoongArch)**:
   ```bash
-  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev
+  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev
   cd linux && chmod +x build.sh build_deb.sh
   ./build.sh        # Compile binary
   ./build_deb.sh    # Package .deb installer

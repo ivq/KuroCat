@@ -51,7 +51,7 @@ KuroCat — чёрный кот, который сидит на рабочем �
 
 - **macOS** — два слоя: `IOHIDManager` (уровень HID ядра) + `CGEventTap`, переключение раскладки не мешает. Поддерживаются зажатые `WASD`, сочетания, отдельные модификаторы (`⌘ ⇧ ⌥ ⌃ Fn`), стрелки и `F1–F12`.
 - **Windows** — нативный `Raw Input API (RIDEV_INPUTSINK)` с аппаратными скан-кодами: нажатия и мелкие движения мыши видны даже в играх на DirectX / Vulkan.
-- **Linux и UOS / Kylin** — два слоя: `XInput2` + `evdev` ядра. **В UOS / Deepin / Ubuntu с X11 работает сразу, без `sudo`**; в Wayland добавьте пользователя в группу `input`.
+- **Linux и UOS / Kylin** — два слоя: `XInput2` + `evdev` ядра. **В UOS / Deepin / Ubuntu с X11 работает сразу, без `sudo`**; пакеты для Wayland используют отдельный helper с авторизацией Polkit, который передаёт приложению только сопоставленное состояние для анимации; добавлять пользователя в группу `input` не нужно.
 
 ## Что он умеет
 
@@ -143,11 +143,11 @@ cmake -B build && cmake --build build --config Release
 <details>
 <summary>❓ Linux / Wayland / сборка из исходников</summary>
 
-- **Сеансы Wayland**: один раз выполните `sudo usermod -aG input $USER` и перезайдите — заработает захват через `evdev` ядра.
+- **Сеансы Wayland**: пакеты AUR и `.deb` устанавливают отдельный helper, который при необходимости запрашивает разрешение. Для tarball без sudo один раз выполните `sudo bash install-input-helper.sh`, затем запустите KuroCat и подтвердите запрос Polkit. Добавлять свою учетную запись в группу `input` не нужно.
 - **Kylin не даёт поставить `.deb`?** Переключите *Центр безопасности → Защита приложений / Контроль запуска* в «Предупреждать» или «Выкл.», либо используйте `install.sh`.
 - **Сборка из исходников (в том числе для LoongArch)**:
   ```bash
-  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev
+  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev
   cd linux && chmod +x build.sh build_deb.sh
   ./build.sh        # собрать программу
   ./build_deb.sh    # собрать пакет .deb

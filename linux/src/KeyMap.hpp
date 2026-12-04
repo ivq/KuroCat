@@ -208,6 +208,94 @@ inline PhysicalKey mapLinuxEvdevKey(uint16_t code) {
     }
 }
 
+/// Return the X11 keycode for a representative evdev code for a physical key.
+/// The broker protocol intentionally sends PhysicalKey values instead of raw
+/// evdev codes; this inverse mapping preserves layout-aware key badges.
+inline uint16_t x11KeycodeForPhysicalKey(PhysicalKey key) {
+    switch (key) {
+        case PhysicalKey::Escape: return KEY_ESC + 8;
+        case PhysicalKey::K1: return KEY_1 + 8;
+        case PhysicalKey::K2: return KEY_2 + 8;
+        case PhysicalKey::K3: return KEY_3 + 8;
+        case PhysicalKey::K4: return KEY_4 + 8;
+        case PhysicalKey::K5: return KEY_5 + 8;
+        case PhysicalKey::K6: return KEY_6 + 8;
+        case PhysicalKey::K7: return KEY_7 + 8;
+        case PhysicalKey::K8: return KEY_8 + 8;
+        case PhysicalKey::K9: return KEY_9 + 8;
+        case PhysicalKey::K0: return KEY_0 + 8;
+        case PhysicalKey::Minus: return KEY_MINUS + 8;
+        case PhysicalKey::Equal: return KEY_EQUAL + 8;
+        case PhysicalKey::Backspace: return KEY_BACKSPACE + 8;
+        case PhysicalKey::ForwardDelete: return KEY_DELETE + 8;
+        case PhysicalKey::Tab: return KEY_TAB + 8;
+        case PhysicalKey::Q: return KEY_Q + 8;
+        case PhysicalKey::W: return KEY_W + 8;
+        case PhysicalKey::E: return KEY_E + 8;
+        case PhysicalKey::R: return KEY_R + 8;
+        case PhysicalKey::T: return KEY_T + 8;
+        case PhysicalKey::Y: return KEY_Y + 8;
+        case PhysicalKey::U: return KEY_U + 8;
+        case PhysicalKey::I: return KEY_I + 8;
+        case PhysicalKey::O: return KEY_O + 8;
+        case PhysicalKey::P: return KEY_P + 8;
+        case PhysicalKey::LeftBracket: return KEY_LEFTBRACE + 8;
+        case PhysicalKey::RightBracket: return KEY_RIGHTBRACE + 8;
+        case PhysicalKey::Backslash: return KEY_BACKSLASH + 8;
+        case PhysicalKey::CapsLock: return KEY_CAPSLOCK + 8;
+        case PhysicalKey::A: return KEY_A + 8;
+        case PhysicalKey::S: return KEY_S + 8;
+        case PhysicalKey::D: return KEY_D + 8;
+        case PhysicalKey::F: return KEY_F + 8;
+        case PhysicalKey::G: return KEY_G + 8;
+        case PhysicalKey::H: return KEY_H + 8;
+        case PhysicalKey::J: return KEY_J + 8;
+        case PhysicalKey::K: return KEY_K + 8;
+        case PhysicalKey::L: return KEY_L + 8;
+        case PhysicalKey::Semicolon: return KEY_SEMICOLON + 8;
+        case PhysicalKey::Quote: return KEY_APOSTROPHE + 8;
+        case PhysicalKey::Enter: return KEY_ENTER + 8;
+        case PhysicalKey::LeftShift: return KEY_LEFTSHIFT + 8;
+        case PhysicalKey::RightShift: return KEY_RIGHTSHIFT + 8;
+        case PhysicalKey::Z: return KEY_Z + 8;
+        case PhysicalKey::X: return KEY_X + 8;
+        case PhysicalKey::C: return KEY_C + 8;
+        case PhysicalKey::V: return KEY_V + 8;
+        case PhysicalKey::B: return KEY_B + 8;
+        case PhysicalKey::N: return KEY_N + 8;
+        case PhysicalKey::M: return KEY_M + 8;
+        case PhysicalKey::Comma: return KEY_COMMA + 8;
+        case PhysicalKey::Period: return KEY_DOT + 8;
+        case PhysicalKey::Slash: return KEY_SLASH + 8;
+        case PhysicalKey::LeftControl: return KEY_LEFTCTRL + 8;
+        case PhysicalKey::RightControl: return KEY_RIGHTCTRL + 8;
+        case PhysicalKey::LeftOption: return KEY_LEFTALT + 8;
+        case PhysicalKey::RightOption: return KEY_RIGHTALT + 8;
+        case PhysicalKey::LeftCommand: return KEY_LEFTMETA + 8;
+        case PhysicalKey::RightCommand: return KEY_RIGHTMETA + 8;
+        case PhysicalKey::Space: return KEY_SPACE + 8;
+        case PhysicalKey::ArrowUp: return KEY_UP + 8;
+        case PhysicalKey::ArrowDown: return KEY_DOWN + 8;
+        case PhysicalKey::ArrowLeft: return KEY_LEFT + 8;
+        case PhysicalKey::ArrowRight: return KEY_RIGHT + 8;
+        case PhysicalKey::Fn: return KEY_FN + 8;
+        case PhysicalKey::Grave: return KEY_GRAVE + 8;
+        case PhysicalKey::F1: return KEY_F1 + 8;
+        case PhysicalKey::F2: return KEY_F2 + 8;
+        case PhysicalKey::F3: return KEY_F3 + 8;
+        case PhysicalKey::F4: return KEY_F4 + 8;
+        case PhysicalKey::F5: return KEY_F5 + 8;
+        case PhysicalKey::F6: return KEY_F6 + 8;
+        case PhysicalKey::F7: return KEY_F7 + 8;
+        case PhysicalKey::F8: return KEY_F8 + 8;
+        case PhysicalKey::F9: return KEY_F9 + 8;
+        case PhysicalKey::F10: return KEY_F10 + 8;
+        case PhysicalKey::F11: return KEY_F11 + 8;
+        case PhysicalKey::F12: return KEY_F12 + 8;
+        default: return 0;
+    }
+}
+
 struct VisualKeycap {
     PhysicalKey key;
     int row;

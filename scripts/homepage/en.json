@@ -119,7 +119,7 @@
   "copy_aria": "Copy SHA-256 checksum",
   "mac_note": "After the first launch, enable KuroCat in System Settings → Privacy & Security → Input Monitoring, then restart it from the menu bar.",
   "win_note": "If SmartScreen warns about an unrecognized app, check the SHA-256 and choose Run anyway. If a game or WPS runs as administrator, start KuroCat as administrator too.",
-  "lin_note": "Extract the tar.gz and run bash install.sh to install into your home directory. On pure Wayland, run sudo usermod -aG input $USER once and log in again.",
+  "lin_note": "Extract the tar.gz and run bash install.sh to install into your home directory. For global input on Wayland, run sudo bash install-input-helper.sh once, then approve KuroCat's Polkit prompt. Your user does not need input-group membership.",
   "dl_trust": "Current version v1.6.3 · released November 30, 2026",
   "dl_mirror_page": "Mirror download page",
   "dl_all": "Previous versions",

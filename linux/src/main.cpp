@@ -2683,6 +2683,11 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
                        "Today " + today + "  ·  KPM " + kpm + "  ·  Pets " + pets,
                        "Сегодня " + today + "  ·  KPM " + kpm + "  ·  Погладили " + pets));
     }
+    if (app.input.canRetryInputAuthorization()) {
+        addAction(tr("重试键鼠输入授权", "Retry keyboard and mouse authorization", "Повторить запрос разрешения ввода"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
+            if (g_app) g_app->input.retryInputAuthorization();
+        }));
+    }
     addSep();
 
     addAction(app.isVisible ? tr("隐藏桌宠", "Hide Pet", "Скрыть питомца") : tr("显示桌宠", "Show Pet", "Показать питомца"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
