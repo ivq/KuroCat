@@ -223,7 +223,7 @@ private:
     guint tickSourceId_ = 0;
     guint udevSourceId_ = 0;
     size_t pendingAcquires_ = 0;
-    uint64_t previousKeys_[2] = {};
+    uint64_t previousKeys_[KUROCAT_INPUT_BROKER_KEY_WORDS] = {};
     uint32_t previousButtons_ = 0;
     int64_t relativeX_ = 0;
     int64_t relativeY_ = 0;
@@ -737,11 +737,14 @@ private:
         const char* subsystem = udev_device_get_subsystem(device);
         const char* keyboard = udev_device_get_property_value(device, "ID_INPUT_KEYBOARD");
         const char* mouse = udev_device_get_property_value(device, "ID_INPUT_MOUSE");
+        const char* keys = udev_device_get_property_value(device, "ID_INPUT_KEY");
+        const char* joystick = udev_device_get_property_value(device, "ID_INPUT_JOYSTICK");
         const char* deviceSeat = udev_device_get_property_value(device, "ID_SEAT");
         const std::string seat = deviceSeat && *deviceSeat ? deviceSeat : "seat0";
         if (!syspath || !devnode || !subsystem || std::strcmp(subsystem, "input") != 0 ||
             std::strncmp(devnode, "/dev/input/event", 16) != 0 || seat != seat_ ||
-            ((!keyboard || std::strcmp(keyboard, "1") != 0) && (!mouse || std::strcmp(mouse, "1") != 0))) return;
+            ((!keyboard || std::strcmp(keyboard, "1") != 0) && (!mouse || std::strcmp(mouse, "1") != 0) &&
+             (!keys || std::strcmp(keys, "1") != 0 || (joystick && std::strcmp(joystick, "1") == 0)))) return;
         if (devices_.count(syspath)) return;
 
         int fd = open(devnode, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -766,7 +769,7 @@ private:
     void closeDevices() {
         for (auto& item : devices_) close(item.second.fd);
         devices_.clear();
-        previousKeys_[0] = previousKeys_[1] = 0;
+        std::fill(std::begin(previousKeys_), std::end(previousKeys_), 0);
         previousButtons_ = 0;
     }
 
@@ -776,7 +779,7 @@ private:
         device.keys.clear();
         device.mouseButtons = 0;
         if (ioctl(device.fd, EVIOCGKEY(sizeof(keyBits)), keyBits) < 0) return;
-        for (unsigned code = 0; code < KEY_MAX; ++code) {
+        for (unsigned code = 0; code <= KEY_MAX; ++code) {
             if (!(keyBits[code >> 3] & (1u << (code & 7)))) continue;
             if (code == BTN_LEFT) device.mouseButtons |= 1;
             else if (code == BTN_RIGHT) device.mouseButtons |= 2;
@@ -832,18 +835,22 @@ private:
                         device.dropped = true;
                     } else if (event.type == EV_KEY && event.value != 2) {
                         const bool down = event.value != 0;
+                        bool keyChanged = false;
                         if (event.code == BTN_LEFT || event.code == BTN_RIGHT || event.code == BTN_MIDDLE) {
                             const uint32_t bit = event.code == BTN_LEFT ? 1u : event.code == BTN_RIGHT ? 2u : 4u;
                             const uint32_t before = device.mouseButtons;
                             if (down) device.mouseButtons |= bit;
                             else device.mouseButtons &= ~bit;
-                            stateChanged = stateChanged || before != device.mouseButtons;
+                            keyChanged = before != device.mouseButtons;
                         } else {
                             const PhysicalKey key = mapLinuxEvdevKey(event.code);
                             if (key != PhysicalKey::None) {
-                                const bool changed = down ? device.keys.insert(key).second : device.keys.erase(key) > 0;
-                                stateChanged = stateChanged || changed;
+                                keyChanged = down ? device.keys.insert(key).second : device.keys.erase(key) > 0;
                             }
+                        }
+                        if (keyChanged) {
+                            sendState(InputBrokerMessageType::State, false);
+                            if (clientFd_ < 0) return;
                         }
                     } else if (event.type == EV_REL) {
                         if (event.code == REL_X) relativeX_ += event.value;
@@ -868,7 +875,7 @@ private:
         for (const auto& item : devices_) {
             for (PhysicalKey key : item.second.keys) {
                 const size_t index = static_cast<size_t>(key);
-                if (index < 128) message.pressedKeys[index / 64] |= (uint64_t{1} << (index % 64));
+                if (index < KUROCAT_INPUT_BROKER_KEY_WORDS * 64) message.pressedKeys[index / 64] |= (uint64_t{1} << (index % 64));
             }
             message.mouseButtons |= item.second.mouseButtons;
         }
@@ -886,8 +893,9 @@ private:
         if (clientFd_ < 0) return;
         InputBrokerMessage message = currentState();
         message.type = static_cast<uint16_t>(type);
-        const bool changed = message.pressedKeys[0] != previousKeys_[0] ||
-            message.pressedKeys[1] != previousKeys_[1] || message.mouseButtons != previousButtons_;
+        bool changed = message.mouseButtons != previousButtons_;
+        for (unsigned i = 0; i < KUROCAT_INPUT_BROKER_KEY_WORDS; ++i)
+            changed = changed || message.pressedKeys[i] != previousKeys_[i];
         if (!force && !changed && message.relativeX == 0 && message.relativeY == 0) return;
         const ssize_t bytes = send(clientFd_, &message, sizeof(message), MSG_DONTWAIT | MSG_NOSIGNAL);
         if (bytes != static_cast<ssize_t>(sizeof(message))) {
@@ -895,8 +903,7 @@ private:
             stopClient();
             return;
         }
-        previousKeys_[0] = message.pressedKeys[0];
-        previousKeys_[1] = message.pressedKeys[1];
+        std::copy(std::begin(message.pressedKeys), std::end(message.pressedKeys), std::begin(previousKeys_));
         previousButtons_ = message.mouseButtons;
         relativeX_ = 0;
         relativeY_ = 0;

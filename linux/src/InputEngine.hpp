@@ -849,7 +849,7 @@ private:
                     applyBrokerMessage(message);
                     continue;
                 }
-                if (bytes == 0 || (bytes < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+                if (bytes >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
                     brokerAlive = false;
                 }
                 break;
