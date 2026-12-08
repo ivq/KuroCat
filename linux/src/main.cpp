@@ -4222,6 +4222,22 @@ static void stopMusicPoller() {
 
 static gboolean onFrameTick(gpointer);
 
+static void scheduleStatsHour(LinuxApp* app) {
+    GDateTime* now = g_date_time_new_now_local();
+    if (!now) return;
+    const gint64 usec = (gint64)(59 - g_date_time_get_minute(now)) * G_USEC_PER_SEC * 60 +
+        (gint64)(60 - g_date_time_get_second(now)) * G_USEC_PER_SEC - g_date_time_get_microsecond(now);
+    g_date_time_unref(now);
+    const guint delay = (guint)((usec + 999) / 1000);
+    g_timeout_add(std::max(1u, delay), +[](gpointer data) -> gboolean {
+        auto* current = static_cast<LinuxApp*>(data);
+        CatSettings::saveStats(current->statsDay, current->input.totalKeystrokesToday,
+                               current->todayPetSessions, current->physics.totalPetSessions);
+        scheduleStatsHour(current);
+        return G_SOURCE_REMOVE;
+    }, app);
+}
+
 static void scheduleFrames(guint intervalMs) {
     g_frameIntervalMs = intervalMs;
     g_timeout_add(intervalMs, onFrameTick, nullptr);
@@ -4424,7 +4440,6 @@ static gboolean onFrameTick(gpointer) {
                         if (g_app->physics.totalPetSessions != g_app->lastSavedPetSessions) {
                             g_app->todayPetSessions += g_app->physics.totalPetSessions - g_app->lastSavedPetSessions;
                             g_app->lastSavedPetSessions = g_app->physics.totalPetSessions;
-                            CatSettings::saveStats(g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->todayPetSessions, g_app->physics.totalPetSessions);
                         }
                     }
                 }
@@ -4727,6 +4742,7 @@ int main(int argc, char** argv) {
     KeyboardLayout::levelKeyboard() = app.settings.levelKeyboard;
     CatSettings::loadStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
     app.lastSavedPetSessions = app.physics.totalPetSessions;
+    scheduleStatsHour(&app);
     app.skins.reload();
     app.kbLibrary.reload();
     app.plugins.reload();
@@ -4756,7 +4772,7 @@ int main(int argc, char** argv) {
             app.input.totalKeystrokesToday = 1;
             app.todayPetSessions = 0;
             CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
-        } else if (app.input.totalKeystrokesToday % 10 == 0) {
+        } else if (app.input.totalKeystrokesToday % 1000 == 0) {
             CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
         }
         auto label = app.settings.showKeyBadges ? layoutKeyBadge(k, keycode) : std::string{};
