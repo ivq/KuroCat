@@ -230,14 +230,16 @@ struct CatSettings {
         return buf;
     }
 
-    static void loadStats(std::string& day, int& todayKeys, int& petCount) {
+    static void loadStats(std::string& day, int& todayKeys, int& todayPets, int& petCount) {
         day = todayDateString();
         todayKeys = 0;
+        todayPets = 0;
         petCount = 0;
         std::ifstream f(configPath() + "/stats.ini");
         if (!f.is_open()) return;
         std::string savedDay;
         int savedKeys = 0;
+        int savedPets = 0;
         std::string line;
         while (std::getline(f, line)) {
             auto eq = line.find('=');
@@ -247,13 +249,17 @@ struct CatSettings {
             try {
                 if (k == "statsDay") savedDay = v;
                 else if (k == "todayKeys") savedKeys = std::max(0, std::stoi(v));
+                else if (k == "todayPets") savedPets = std::max(0, std::stoi(v));
                 else if (k == "petCount") petCount = std::max(0, std::stoi(v));
             } catch (...) {}
         }
-        if (savedDay == day) todayKeys = savedKeys;
+        if (savedDay == day) {
+            todayKeys = savedKeys;
+            todayPets = savedPets;
+        }
     }
 
-    static void saveStats(const std::string& day, int todayKeys, int petCount) {
+    static void saveStats(const std::string& day, int todayKeys, int todayPets, int petCount) {
         std::string dir = configPath();
         std::string parent = dir.substr(0, dir.find_last_of('/'));
         mkdir(parent.c_str(), 0755);
@@ -262,6 +268,7 @@ struct CatSettings {
         if (!f.is_open()) return;
         f << "statsDay=" << day << "\n"
           << "todayKeys=" << std::max(0, todayKeys) << "\n"
+          << "todayPets=" << std::max(0, todayPets) << "\n"
           << "petCount=" << std::max(0, petCount) << "\n";
     }
 };

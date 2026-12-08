@@ -159,6 +159,7 @@ struct LinuxApp {
     bool hasLastHover = false;
     Pt lastHoverCanvas = { 0.0f, 0.0f };
     std::string statsDay;
+    int todayPetSessions = 0;
     int lastSavedPetSessions = 0;
     float pinchStartScale = 1.0f;
     GtkGesture* zoomGesture = nullptr;
@@ -2678,10 +2679,10 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
     {
         const std::string today = std::to_string(app.input.totalKeystrokesToday);
         const std::string kpm = std::to_string(app.input.currentKPM());
-        const std::string pets = std::to_string(app.physics.totalPetSessions);
-        addDisabled(TS("今日击键 " + today + "  ·  KPM " + kpm + "  ·  摸猫 " + pets + " 次",
-                       "Today " + today + "  ·  KPM " + kpm + "  ·  Pets " + pets,
-                       "Сегодня " + today + "  ·  KPM " + kpm + "  ·  Погладили " + pets));
+        const std::string todayPets = std::to_string(app.todayPetSessions);
+        addDisabled(TS("今日击键 " + today + "  ·  KPM " + kpm + "  ·  今日摸猫 " + todayPets,
+                       "Today " + today + "  ·  KPM " + kpm + "  ·  Pets today " + todayPets,
+                       "Сегодня " + today + "  ·  KPM " + kpm + "  ·  Поглаживания сегодня " + todayPets));
     }
     if (app.input.canRetryInputAuthorization()) {
         addAction(tr("重试键鼠输入授权", "Retry keyboard and mouse authorization", "Повторить запрос разрешения ввода"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
@@ -3471,8 +3472,9 @@ static gboolean onFrameTick(gpointer) {
                     if (d > 1.2f && d < 80.0f) {
                         g_app->physics.registerPetStroke(cp, d, true, g_app->settings);
                         if (g_app->physics.totalPetSessions != g_app->lastSavedPetSessions) {
+                            g_app->todayPetSessions += g_app->physics.totalPetSessions - g_app->lastSavedPetSessions;
                             g_app->lastSavedPetSessions = g_app->physics.totalPetSessions;
-                            CatSettings::saveStats(g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->physics.totalPetSessions);
+                            CatSettings::saveStats(g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->todayPetSessions, g_app->physics.totalPetSessions);
                         }
                     }
                 }
@@ -3706,7 +3708,7 @@ int main(int argc, char** argv) {
     app.keySound.configurePurr(app.settings.purrMode, app.settings.purrVolume);
     SkinLibrary::customDir() = app.settings.customSkinsDir;
     KeyboardLayout::levelKeyboard() = app.settings.levelKeyboard;
-    CatSettings::loadStats(app.statsDay, app.input.totalKeystrokesToday, app.physics.totalPetSessions);
+    CatSettings::loadStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
     app.lastSavedPetSessions = app.physics.totalPetSessions;
     app.skins.reload();
     app.kbLibrary.reload();
@@ -3729,9 +3731,10 @@ int main(int argc, char** argv) {
         if (today != app.statsDay) {
             app.statsDay = today;
             app.input.totalKeystrokesToday = 1;
-            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.physics.totalPetSessions);
+            app.todayPetSessions = 0;
+            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
         } else if (app.input.totalKeystrokesToday % 10 == 0) {
-            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.physics.totalPetSessions);
+            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
         }
         auto label = app.settings.showKeyBadges ? layoutKeyBadge(k, keycode) : std::string{};
         app.physics.triggerKeyDown(k, app.settings, activeSkin(app).typingStyle, &app.input, label);
@@ -3831,7 +3834,7 @@ int main(int argc, char** argv) {
 
     gtk_main();
     stopMusicPoller();
-    CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.physics.totalPetSessions);
+    CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
     app.input.stop();
     releaseSingleInstance();
     g_app = nullptr;
