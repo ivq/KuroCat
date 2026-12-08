@@ -10,7 +10,7 @@ echo "==> Building KuroCat for Linux (C++17 / GTK3 + Cairo + XInput2 + evdev)...
 g++ -std=c++17 -O2 -Wall -Wextra \
     "$ROOT/src/main.cpp" \
     -o "$OUT" \
-    $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi gio-unix-2.0) \
+    $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi gio-unix-2.0 sqlite3) \
     -lpthread -ldl
 
 HELPER_OUT="$ROOT/kurocat-input-helper"

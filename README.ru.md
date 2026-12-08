@@ -147,7 +147,7 @@ cmake -B build && cmake --build build --config Release
 - **Kylin не даёт поставить `.deb`?** Переключите *Центр безопасности → Защита приложений / Контроль запуска* в «Предупреждать» или «Выкл.», либо используйте `install.sh`.
 - **Сборка из исходников (в том числе для LoongArch)**:
   ```bash
-  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev
+  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev libsqlite3-dev
   cd linux && chmod +x build.sh build_deb.sh
   ./build.sh        # собрать программу
   ./build_deb.sh    # собрать пакет .deb

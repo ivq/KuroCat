@@ -149,7 +149,7 @@ cmake -B build && cmake --build build --config Release
 - **性能优化**：默认采用省电自适应帧率（30 / 20 / 10 fps），低配设备建议保持关闭菜单中的「高帧率 60fps」。
 - **源码编译（含 LoongArch / MIPS）**：
   ```bash
-  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev
+  sudo apt install g++ pkg-config libgtk-3-dev libcairo2-dev libx11-dev libxi-dev libudev-dev libsqlite3-dev
   cd linux && chmod +x build.sh build_deb.sh
   ./build.sh        # 编译可执行文件
   ./build_deb.sh    # 一键打包 .deb 安装包

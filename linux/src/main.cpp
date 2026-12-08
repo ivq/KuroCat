@@ -29,6 +29,7 @@
 #include "SkinLibrary.hpp"
 #include "KeySoundPlayer.hpp"
 #include "PasswordFocus.hpp"
+#include "StatsHistory.hpp"
 #include "../../shared/MusicPlayers.hpp"
 
 #include <sys/stat.h>
@@ -2655,6 +2656,113 @@ static void showChangelogDialog() {
     gtk_widget_show_all(dlg);
 }
 
+struct StatsWindow {
+    GtkWidget* from;
+    GtkWidget* to;
+    GtkWidget* keys;
+    GtkWidget* pets;
+    GtkWidget* output;
+};
+
+static void refreshStatsWindow(StatsWindow* window) {
+    std::string from = gtk_entry_get_text(GTK_ENTRY(window->from));
+    std::string to = gtk_entry_get_text(GTK_ENTRY(window->to));
+    GDate dateFrom, dateTo;
+    g_date_clear(&dateFrom, 1);
+    g_date_clear(&dateTo, 1);
+    auto parseDate = [](const std::string& text, GDate* date) -> bool {
+        unsigned year, month, day;
+        char tail;
+        if (text.size() != 10 || std::sscanf(text.c_str(), "%4u-%2u-%2u%c", &year, &month, &day, &tail) != 3 ||
+            !g_date_valid_dmy(day, static_cast<GDateMonth>(month), year)) return false;
+        g_date_set_dmy(date, day, static_cast<GDateMonth>(month), year);
+        return true;
+    };
+    GtkTextBuffer* buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(window->output));
+    if (!parseDate(from, &dateFrom) || !parseDate(to, &dateTo) || from > to) {
+        gtk_text_buffer_set_text(buffer, kuro_i18n::tr("请输入有效日期范围（YYYY-MM-DD）", "Enter a valid date range (YYYY-MM-DD)", "Введите корректный диапазон дат (YYYY-MM-DD)"), -1);
+        return;
+    }
+    std::vector<StatsRow> rows;
+    if (!StatsHistory::read(from, to, &rows)) {
+        gtk_text_buffer_set_text(buffer, kuro_i18n::tr("无法读取统计数据库", "Unable to read statistics database", "Не удалось прочитать базу статистики"), -1);
+        return;
+    }
+    if (g_app && g_app->statsDay >= from && g_app->statsDay <= to) {
+        rows.erase(std::remove_if(rows.begin(), rows.end(), [](const StatsRow& row) { return row.day == g_app->statsDay; }), rows.end());
+        rows.push_back({g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->todayPetSessions});
+    }
+    std::sort(rows.begin(), rows.end(), [](const StatsRow& a, const StatsRow& b) { return a.day > b.day; });
+    bool showKeys = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(window->keys));
+    bool showPets = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(window->pets));
+    std::string text;
+    long long totalKeys = 0, totalPets = 0;
+    for (const auto& row : rows) {
+        text += row.day;
+        if (showKeys) text += "   " + std::string(kuro_i18n::tr("击键", "Keys", "Нажатия")) + ": " + std::to_string(row.keys);
+        if (showPets) text += "   " + std::string(kuro_i18n::tr("摸猫", "Pets", "Поглаживания")) + ": " + std::to_string(row.pets);
+        text += "\n";
+        totalKeys += row.keys;
+        totalPets += row.pets;
+    }
+    std::string summary = kuro_i18n::tr("范围合计", "Range total", "Итого за период");
+    if (showKeys) summary += "   " + std::string(kuro_i18n::tr("击键", "Keys", "Нажатия")) + ": " + std::to_string(totalKeys);
+    if (showPets) summary += "   " + std::string(kuro_i18n::tr("摸猫", "Pets", "Поглаживания")) + ": " + std::to_string(totalPets);
+    const double days = static_cast<double>(g_date_get_julian(&dateTo) - g_date_get_julian(&dateFrom) + 1);
+    char average[128];
+    if (showKeys) {
+        g_snprintf(average, sizeof(average), "  %.1f", totalKeys / days);
+        summary += "\n" + std::string(kuro_i18n::tr("每日平均击键", "Average keys per day", "Нажатий в день")) + average;
+    }
+    if (showPets) {
+        g_snprintf(average, sizeof(average), "  %.1f", totalPets / days);
+        summary += "\n" + std::string(kuro_i18n::tr("每日平均摸猫", "Average pets per day", "Поглаживаний в день")) + average;
+    }
+    if (g_app) summary += "\n" + std::string(kuro_i18n::tr("累计摸猫", "All-time pets", "Всего поглаживаний")) + ": " + std::to_string(g_app->physics.totalPetSessions);
+    gtk_text_buffer_set_text(buffer, (summary + "\n\n" + text).c_str(), -1);
+}
+
+static void showStatsWindow() {
+    GtkWidget* dialog = gtk_dialog_new_with_buttons(kuro_i18n::tr("统计", "Statistics", "Статистика"), nullptr,
+        GTK_DIALOG_DESTROY_WITH_PARENT, kuro_i18n::tr("关闭", "Close", "Закрыть"), GTK_RESPONSE_CLOSE, nullptr);
+    gtk_window_set_default_size(GTK_WINDOW(dialog), 500, 400);
+    GtkWidget* box = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    GtkWidget* controls = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_pack_start(GTK_BOX(box), controls, FALSE, FALSE, 6);
+    auto* state = new StatsWindow{};
+    state->from = gtk_entry_new(); state->to = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(state->from), "YYYY-MM-DD");
+    gtk_entry_set_placeholder_text(GTK_ENTRY(state->to), "YYYY-MM-DD");
+    GDateTime* now = g_date_time_new_now_local();
+    GDateTime* previous = g_date_time_add_days(now, -29);
+    gchar* start = g_date_time_format(previous, "%Y-%m-%d");
+    gchar* end = g_date_time_format(now, "%Y-%m-%d");
+    gtk_entry_set_text(GTK_ENTRY(state->from), start); gtk_entry_set_text(GTK_ENTRY(state->to), end);
+    g_free(start); g_free(end); g_date_time_unref(previous); g_date_time_unref(now);
+    gtk_box_pack_start(GTK_BOX(controls), state->from, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(controls), state->to, TRUE, TRUE, 0);
+    GtkWidget* filters = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_pack_start(GTK_BOX(box), filters, FALSE, FALSE, 6);
+    state->keys = gtk_check_button_new_with_label(kuro_i18n::tr("击键", "Keys", "Нажатия"));
+    state->pets = gtk_check_button_new_with_label(kuro_i18n::tr("摸猫", "Pets", "Поглаживания"));
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(state->keys), TRUE);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(state->pets), TRUE);
+    gtk_box_pack_start(GTK_BOX(filters), state->keys, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(filters), state->pets, FALSE, FALSE, 0);
+    GtkWidget* query = gtk_button_new_with_label(kuro_i18n::tr("查询", "Query", "Показать"));
+    gtk_box_pack_start(GTK_BOX(filters), query, FALSE, FALSE, 0);
+    GtkWidget* scroll = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_box_pack_start(GTK_BOX(box), scroll, TRUE, TRUE, 0);
+    state->output = gtk_text_view_new();
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(state->output), FALSE);
+    gtk_container_add(GTK_CONTAINER(scroll), state->output);
+    g_signal_connect(query, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) { refreshStatsWindow(static_cast<StatsWindow*>(data)); }), state);
+    g_signal_connect(dialog, "response", G_CALLBACK(+[](GtkDialog* d, gint, gpointer) { gtk_widget_destroy(GTK_WIDGET(d)); }), nullptr);
+    g_object_set_data_full(G_OBJECT(dialog), "stats-state", state, +[](gpointer data) { delete static_cast<StatsWindow*>(data); });
+    refreshStatsWindow(state);
+    gtk_widget_show_all(dialog);
+}
+
 static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
     GtkWidget* menu = gtk_menu_new();
 
@@ -2788,6 +2896,8 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
         }), nullptr);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), lvlItem);
     }
+
+    addAction(tr("统计…", "Statistics…", "Статистика…"), G_CALLBACK(+[](GtkMenuItem*, gpointer) { showStatsWindow(); }));
 
     addAction(tr("⚙️ 设置…", "⚙️ Settings…", "⚙️ Настройки…"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
         showSettingsWindow();
@@ -3745,9 +3855,12 @@ int main(int argc, char** argv) {
         if (app.passwordFocus.suppressKeyVisuals()) return;
         std::string today = CatSettings::todayDateString();
         if (today != app.statsDay) {
+            StatsHistory::archive({app.statsDay, std::max(0, app.input.totalKeystrokesToday - 1), app.todayPetSessions});
+            std::vector<StatsRow> prior;
+            StatsHistory::read(today, today, &prior);
             app.statsDay = today;
-            app.input.totalKeystrokesToday = 1;
-            app.todayPetSessions = 0;
+            app.input.totalKeystrokesToday = 1 + (prior.empty() ? 0 : prior[0].keys);
+            app.todayPetSessions = prior.empty() ? 0 : prior[0].pets;
             CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
         } else if (app.input.totalKeystrokesToday % 1000 == 0) {
             CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);

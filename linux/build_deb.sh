@@ -78,7 +78,7 @@ Section: utils
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_KB}
-Depends: libc6 (>= 2.28), libgtk-3-0 (>= 3.22) | libgtk-3-0t64, libcairo2, libx11-6, libxi6, libudev1, policykit-1, dbus, systemd
+Depends: libc6 (>= 2.28), libgtk-3-0 (>= 3.22) | libgtk-3-0t64, libcairo2, libx11-6, libxi6, libudev1, libsqlite3-0, policykit-1, dbus, systemd
 Maintainer: chanke17 <chanke17@users.noreply.github.com>
 Homepage: https://github.com/chanke17/KuroCat
 Description: KuroCat native desktop keyboard & mouse cat pet
