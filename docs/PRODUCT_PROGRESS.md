@@ -130,6 +130,9 @@
   - **macOS Now Playing 耳机滞留修复（#130 / #132 / #140）**：改用非阻塞单次 POSIX `Darwin.read` 消费 `stream` 输出、播放态每 4 秒权威快照收敛并补齐 EOF/异常清理与 `generation` 代际隔离，并在 #140 以 `terminationHandler` + 信号量替代快照读取线程中的 `Process.waitUntilExit()` 消除后台 GCD 线程偶发卡滞；新增 `scripts/check-now-playing.sh` 接入 CI。
   - **Linux / Wayland evdev 权限与状态可见性（#124 / #134）**：新增最小授权 `linux/99-kurocat-input-uaccess.rules` 并纳入 `.deb` 包与 `install.sh --with-input-access`，修复 Wayland 缺权限时的误报状态并提供免重启重试与一次性提示。
   - **全端精简清理（#133）**：移除三端无引用死代码、重复 UI 入口与零引用冗余资源。
+### 未发布（Linux）
+
+- **每日摸猫统计**：保留累计摸猫次数，新增今日摸猫计数并保存到 `stats.ini`；沿用今日击键的日期规则，在启动或有效按键时处理跨日。旧数据不包含每日摸猫数，从升级后开始统计。
 
 ### `v1.7.3`（2026-12-04）
 
