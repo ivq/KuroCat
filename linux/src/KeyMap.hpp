@@ -20,8 +20,12 @@ enum class PhysicalKey {
     LeftControl, LeftOption, LeftCommand, Space, RightCommand, RightOption, Fn, ArrowLeft, ArrowDown, ArrowRight,
     Grave, RightControl, ForwardDelete,
     F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    Home, End, Insert, PageUp, PageDown, PrintScreen, ScrollLock, Pause, F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24, Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad5, Keypad6, Keypad7, Keypad8, Keypad9, KeypadDecimal, KeypadDivide, KeypadMultiply, KeypadMinus, KeypadPlus, KeypadEnter, KeypadEqual, NumLock, VolumeUp, VolumeDown, Mute, PlayPause, NextTrack, PreviousTrack, StopMedia, IsoExtra, Compose,
+    BrightnessDown, BrightnessUp, MicMute, KeypadComma, Ro, Katakana, Hiragana, Henkan, KatakanaHiragana, Muhenkan, Hangeul, Hanja, Yen, Calculator, Browser, Mail, Eject, Record, BrowserHome, Refresh, Search, BrowserBack, BrowserForward, Power, Sleep, Wake,
     None
 };
+
+static_assert(static_cast<size_t>(PhysicalKey::None) <= 256, "input broker key bitmap is too small");
 
 inline std::string keyBadgeLabel(PhysicalKey k) {
     switch (k) {
@@ -77,6 +81,79 @@ inline std::string keyBadgeLabel(PhysicalKey k) {
         case PhysicalKey::F7: return "F7"; case PhysicalKey::F8: return "F8";
         case PhysicalKey::F9: return "F9"; case PhysicalKey::F10: return "F10";
         case PhysicalKey::F11: return "F11"; case PhysicalKey::F12: return "F12";
+        case PhysicalKey::Home: return "HOME";
+        case PhysicalKey::End: return "END";
+        case PhysicalKey::Insert: return "INS";
+        case PhysicalKey::PageUp: return "PGUP";
+        case PhysicalKey::PageDown: return "PGDN";
+        case PhysicalKey::PrintScreen: return "PRTSC";
+        case PhysicalKey::ScrollLock: return "SCRLK";
+        case PhysicalKey::Pause: return "PAUSE";
+        case PhysicalKey::F13: return "F13";
+        case PhysicalKey::F14: return "F14";
+        case PhysicalKey::F15: return "F15";
+        case PhysicalKey::F16: return "F16";
+        case PhysicalKey::F17: return "F17";
+        case PhysicalKey::F18: return "F18";
+        case PhysicalKey::F19: return "F19";
+        case PhysicalKey::F20: return "F20";
+        case PhysicalKey::F21: return "F21";
+        case PhysicalKey::F22: return "F22";
+        case PhysicalKey::F23: return "F23";
+        case PhysicalKey::F24: return "F24";
+        case PhysicalKey::Keypad0: return "KP0";
+        case PhysicalKey::Keypad1: return "KP1";
+        case PhysicalKey::Keypad2: return "KP2";
+        case PhysicalKey::Keypad3: return "KP3";
+        case PhysicalKey::Keypad4: return "KP4";
+        case PhysicalKey::Keypad5: return "KP5";
+        case PhysicalKey::Keypad6: return "KP6";
+        case PhysicalKey::Keypad7: return "KP7";
+        case PhysicalKey::Keypad8: return "KP8";
+        case PhysicalKey::Keypad9: return "KP9";
+        case PhysicalKey::KeypadDecimal: return "KP.";
+        case PhysicalKey::KeypadDivide: return "KP/";
+        case PhysicalKey::KeypadMultiply: return "KP*";
+        case PhysicalKey::KeypadMinus: return "KP-";
+        case PhysicalKey::KeypadPlus: return "KP+";
+        case PhysicalKey::KeypadEnter: return "KP↵";
+        case PhysicalKey::KeypadEqual: return "KP=";
+        case PhysicalKey::NumLock: return "NUM";
+        case PhysicalKey::VolumeUp: return "VOL+";
+        case PhysicalKey::VolumeDown: return "VOL-";
+        case PhysicalKey::Mute: return "MUTE";
+        case PhysicalKey::PlayPause: return "PLAY";
+        case PhysicalKey::NextTrack: return "NEXT";
+        case PhysicalKey::PreviousTrack: return "PREV";
+        case PhysicalKey::StopMedia: return "STOP";
+        case PhysicalKey::IsoExtra: return "ISO";
+        case PhysicalKey::Compose: return "MENU";
+        case PhysicalKey::BrightnessDown: return "BR-";
+        case PhysicalKey::BrightnessUp: return "BR+";
+        case PhysicalKey::MicMute: return "MIC";
+        case PhysicalKey::KeypadComma: return "KP,";
+        case PhysicalKey::Ro: return "RO";
+        case PhysicalKey::Katakana: return "KATA";
+        case PhysicalKey::Hiragana: return "HIRA";
+        case PhysicalKey::Henkan: return "HENKAN";
+        case PhysicalKey::KatakanaHiragana: return "KANA";
+        case PhysicalKey::Muhenkan: return "MUHENKAN";
+        case PhysicalKey::Hangeul: return "한";
+        case PhysicalKey::Hanja: return "漢";
+        case PhysicalKey::Yen: return "¥";
+        case PhysicalKey::Calculator: return "CALC";
+        case PhysicalKey::Browser: return "WEB";
+        case PhysicalKey::Mail: return "MAIL";
+        case PhysicalKey::Eject: return "EJECT";
+        case PhysicalKey::Record: return "REC";
+        case PhysicalKey::BrowserHome: return "WEB HOME";
+        case PhysicalKey::Refresh: return "REFRESH";
+        case PhysicalKey::Search: return "SEARCH";
+        case PhysicalKey::BrowserBack: return "BACK";
+        case PhysicalKey::BrowserForward: return "FORWARD";
+        case PhysicalKey::Power: return "POWER";
+        case PhysicalKey::Sleep: return "SLEEP";
+        case PhysicalKey::Wake: return "WAKE";
         default: return "";
     }
 }
@@ -98,6 +175,28 @@ inline PhysicalKey visualKeyOf(PhysicalKey k) {
         case PhysicalKey::F10: return PhysicalKey::K0;
         case PhysicalKey::F11: return PhysicalKey::Minus;
         case PhysicalKey::F12: return PhysicalKey::Equal;
+        case PhysicalKey::Keypad0: return PhysicalKey::K0;
+        case PhysicalKey::Keypad1: return PhysicalKey::K1;
+        case PhysicalKey::Keypad2: return PhysicalKey::K2;
+        case PhysicalKey::Keypad3: return PhysicalKey::K3;
+        case PhysicalKey::Keypad4: return PhysicalKey::K4;
+        case PhysicalKey::Keypad5: return PhysicalKey::K5;
+        case PhysicalKey::Keypad6: return PhysicalKey::K6;
+        case PhysicalKey::Keypad7: return PhysicalKey::K7;
+        case PhysicalKey::Keypad8: return PhysicalKey::K8;
+        case PhysicalKey::Keypad9: return PhysicalKey::K9;
+        case PhysicalKey::KeypadDecimal: return PhysicalKey::Period;
+        case PhysicalKey::KeypadComma: return PhysicalKey::Comma;
+        case PhysicalKey::KeypadDivide: return PhysicalKey::Slash;
+        case PhysicalKey::KeypadMinus: return PhysicalKey::Minus;
+        case PhysicalKey::KeypadPlus: return PhysicalKey::Equal;
+        case PhysicalKey::KeypadEnter: return PhysicalKey::Enter;
+        case PhysicalKey::KeypadEqual: return PhysicalKey::Equal;
+        case PhysicalKey::PageUp: return PhysicalKey::ArrowUp;
+        case PhysicalKey::PageDown: return PhysicalKey::ArrowDown;
+        case PhysicalKey::Home: return PhysicalKey::ArrowLeft;
+        case PhysicalKey::End: return PhysicalKey::ArrowRight;
+        case PhysicalKey::Insert: return PhysicalKey::Backspace;
         default: return k;
     }
 }
@@ -140,18 +239,18 @@ inline bool isModifierKey(PhysicalKey k) {
 inline PhysicalKey mapLinuxEvdevKey(uint16_t code) {
     switch (code) {
         case KEY_ESC: return PhysicalKey::Escape;
-        case KEY_1: case KEY_KP1: return PhysicalKey::K1;
-        case KEY_2: case KEY_KP2: return PhysicalKey::K2;
-        case KEY_3: case KEY_KP3: return PhysicalKey::K3;
-        case KEY_4: case KEY_KP4: return PhysicalKey::K4;
-        case KEY_5: case KEY_KP5: return PhysicalKey::K5;
-        case KEY_6: case KEY_KP6: return PhysicalKey::K6;
-        case KEY_7: case KEY_KP7: return PhysicalKey::K7;
-        case KEY_8: case KEY_KP8: return PhysicalKey::K8;
-        case KEY_9: case KEY_KP9: return PhysicalKey::K9;
-        case KEY_0: case KEY_KP0: return PhysicalKey::K0;
-        case KEY_MINUS: case KEY_KPMINUS: return PhysicalKey::Minus;
-        case KEY_EQUAL: case KEY_KPPLUS: return PhysicalKey::Equal;
+        case KEY_1: return PhysicalKey::K1;
+        case KEY_2: return PhysicalKey::K2;
+        case KEY_3: return PhysicalKey::K3;
+        case KEY_4: return PhysicalKey::K4;
+        case KEY_5: return PhysicalKey::K5;
+        case KEY_6: return PhysicalKey::K6;
+        case KEY_7: return PhysicalKey::K7;
+        case KEY_8: return PhysicalKey::K8;
+        case KEY_9: return PhysicalKey::K9;
+        case KEY_0: return PhysicalKey::K0;
+        case KEY_MINUS: return PhysicalKey::Minus;
+        case KEY_EQUAL: return PhysicalKey::Equal;
         case KEY_BACKSPACE: return PhysicalKey::Backspace;
         case KEY_DELETE: return PhysicalKey::ForwardDelete;
         case KEY_TAB: return PhysicalKey::Tab;
@@ -181,7 +280,7 @@ inline PhysicalKey mapLinuxEvdevKey(uint16_t code) {
         case KEY_SEMICOLON: return PhysicalKey::Semicolon;
         case KEY_APOSTROPHE: return PhysicalKey::Quote;
         case KEY_GRAVE: return PhysicalKey::Grave;
-        case KEY_ENTER: case KEY_KPENTER: return PhysicalKey::Enter;
+        case KEY_ENTER: return PhysicalKey::Enter;
         case KEY_LEFTSHIFT: return PhysicalKey::LeftShift;
         case KEY_RIGHTSHIFT: return PhysicalKey::RightShift;
         case KEY_Z: return PhysicalKey::Z;
@@ -192,8 +291,8 @@ inline PhysicalKey mapLinuxEvdevKey(uint16_t code) {
         case KEY_N: return PhysicalKey::N;
         case KEY_M: return PhysicalKey::M;
         case KEY_COMMA: return PhysicalKey::Comma;
-        case KEY_DOT: case KEY_KPDOT: return PhysicalKey::Period;
-        case KEY_SLASH: case KEY_KPSLASH: return PhysicalKey::Slash;
+        case KEY_DOT: return PhysicalKey::Period;
+        case KEY_SLASH: return PhysicalKey::Slash;
         case KEY_LEFTCTRL: return PhysicalKey::LeftControl;
         case KEY_RIGHTCTRL: return PhysicalKey::RightControl;
         case KEY_LEFTALT: return PhysicalKey::LeftOption;
@@ -218,6 +317,79 @@ inline PhysicalKey mapLinuxEvdevKey(uint16_t code) {
         case KEY_F10: return PhysicalKey::F10;
         case KEY_F11: return PhysicalKey::F11;
         case KEY_F12: return PhysicalKey::F12;
+        case KEY_HOME: return PhysicalKey::Home;
+        case KEY_END: return PhysicalKey::End;
+        case KEY_INSERT: return PhysicalKey::Insert;
+        case KEY_PAGEUP: return PhysicalKey::PageUp;
+        case KEY_PAGEDOWN: return PhysicalKey::PageDown;
+        case KEY_SYSRQ: return PhysicalKey::PrintScreen;
+        case KEY_SCROLLLOCK: return PhysicalKey::ScrollLock;
+        case KEY_PAUSE: return PhysicalKey::Pause;
+        case KEY_F13: return PhysicalKey::F13;
+        case KEY_F14: return PhysicalKey::F14;
+        case KEY_F15: return PhysicalKey::F15;
+        case KEY_F16: return PhysicalKey::F16;
+        case KEY_F17: return PhysicalKey::F17;
+        case KEY_F18: return PhysicalKey::F18;
+        case KEY_F19: return PhysicalKey::F19;
+        case KEY_F20: return PhysicalKey::F20;
+        case KEY_F21: return PhysicalKey::F21;
+        case KEY_F22: return PhysicalKey::F22;
+        case KEY_F23: return PhysicalKey::F23;
+        case KEY_F24: return PhysicalKey::F24;
+        case KEY_KP0: return PhysicalKey::Keypad0;
+        case KEY_KP1: return PhysicalKey::Keypad1;
+        case KEY_KP2: return PhysicalKey::Keypad2;
+        case KEY_KP3: return PhysicalKey::Keypad3;
+        case KEY_KP4: return PhysicalKey::Keypad4;
+        case KEY_KP5: return PhysicalKey::Keypad5;
+        case KEY_KP6: return PhysicalKey::Keypad6;
+        case KEY_KP7: return PhysicalKey::Keypad7;
+        case KEY_KP8: return PhysicalKey::Keypad8;
+        case KEY_KP9: return PhysicalKey::Keypad9;
+        case KEY_KPDOT: return PhysicalKey::KeypadDecimal;
+        case KEY_KPSLASH: return PhysicalKey::KeypadDivide;
+        case KEY_KPASTERISK: return PhysicalKey::KeypadMultiply;
+        case KEY_KPMINUS: return PhysicalKey::KeypadMinus;
+        case KEY_KPPLUS: return PhysicalKey::KeypadPlus;
+        case KEY_KPENTER: return PhysicalKey::KeypadEnter;
+        case KEY_KPEQUAL: return PhysicalKey::KeypadEqual;
+        case KEY_NUMLOCK: return PhysicalKey::NumLock;
+        case KEY_VOLUMEUP: return PhysicalKey::VolumeUp;
+        case KEY_VOLUMEDOWN: return PhysicalKey::VolumeDown;
+        case KEY_MUTE: return PhysicalKey::Mute;
+        case KEY_PLAYPAUSE: return PhysicalKey::PlayPause;
+        case KEY_NEXTSONG: return PhysicalKey::NextTrack;
+        case KEY_PREVIOUSSONG: return PhysicalKey::PreviousTrack;
+        case KEY_STOPCD: return PhysicalKey::StopMedia;
+        case KEY_102ND: return PhysicalKey::IsoExtra;
+        case KEY_COMPOSE: return PhysicalKey::Compose;
+        case KEY_BRIGHTNESSDOWN: return PhysicalKey::BrightnessDown;
+        case KEY_BRIGHTNESSUP: return PhysicalKey::BrightnessUp;
+        case KEY_MICMUTE: return PhysicalKey::MicMute;
+        case KEY_KPCOMMA: return PhysicalKey::KeypadComma;
+        case KEY_RO: return PhysicalKey::Ro;
+        case KEY_KATAKANA: return PhysicalKey::Katakana;
+        case KEY_HIRAGANA: return PhysicalKey::Hiragana;
+        case KEY_HENKAN: return PhysicalKey::Henkan;
+        case KEY_KATAKANAHIRAGANA: return PhysicalKey::KatakanaHiragana;
+        case KEY_MUHENKAN: return PhysicalKey::Muhenkan;
+        case KEY_HANGEUL: return PhysicalKey::Hangeul;
+        case KEY_HANJA: return PhysicalKey::Hanja;
+        case KEY_YEN: return PhysicalKey::Yen;
+        case KEY_CALC: return PhysicalKey::Calculator;
+        case KEY_WWW: return PhysicalKey::Browser;
+        case KEY_MAIL: return PhysicalKey::Mail;
+        case KEY_EJECTCD: return PhysicalKey::Eject;
+        case KEY_RECORD: return PhysicalKey::Record;
+        case KEY_HOMEPAGE: return PhysicalKey::BrowserHome;
+        case KEY_REFRESH: return PhysicalKey::Refresh;
+        case KEY_SEARCH: return PhysicalKey::Search;
+        case KEY_BACK: return PhysicalKey::BrowserBack;
+        case KEY_FORWARD: return PhysicalKey::BrowserForward;
+        case KEY_POWER: return PhysicalKey::Power;
+        case KEY_SLEEP: return PhysicalKey::Sleep;
+        case KEY_WAKEUP: return PhysicalKey::Wake;
         default: return PhysicalKey::None;
     }
 }
