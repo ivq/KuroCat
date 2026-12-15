@@ -8,7 +8,7 @@ arch=('x86_64' 'aarch64')
 url='https://github.com/chanke17/KuroCat'
 license=('MIT')
 depends=('cairo' 'glib2' 'glibc' 'gtk3' 'hicolor-icon-theme' 'libgcc'
-         'libstdc++' 'libx11' 'libxi' 'pango' 'sqlite')
+         'libstdc++' 'libx11' 'libxi' 'pango' 'sqlite' 'systemd-libs' 'polkit' 'dbus' 'systemd')
 makedepends=('pkgconf')
 optdepends=('alsa-lib: sound output through ALSA'
             'libpulse: sound output through PulseAudio or PipeWire'
@@ -25,6 +25,7 @@ prepare() {
   mkdir -p "$srcdir/KuroCat-${pkgver}/linux"
   cp -a "$repo_root/linux/src" "$repo_root/linux/kurocat.desktop" \
     "$repo_root/linux/kurocat.svg" "$srcdir/KuroCat-${pkgver}/linux/"
+  cp -a "$repo_root/linux/helper" "$repo_root/linux/packaging/dbus" "$repo_root/linux/packaging/polkit" "$repo_root/linux/packaging/systemd" "$repo_root/linux/packaging/sysusers.d" "$srcdir/KuroCat-${pkgver}/linux/"
   cp -a "$repo_root/shared" "$repo_root/LICENSE" "$srcdir/KuroCat-${pkgver}/"
   cd "$srcdir/KuroCat-${pkgver}"
   patch -Np1 -i "$srcdir/disable-updates.patch"
@@ -33,13 +34,21 @@ prepare() {
 build() {
   cd "KuroCat-${pkgver}"
   ${CXX:-g++} ${CPPFLAGS} ${CXXFLAGS} -std=c++17 linux/src/main.cpp \
-    -o kurocat ${LDFLAGS} $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi sqlite3) \
+    -o kurocat ${LDFLAGS} $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi sqlite3 gio-unix-2.0) \
     -lpthread -ldl
+  ${CXX:-g++} ${CPPFLAGS} ${CXXFLAGS} -std=c++17 linux/helper/input_helper.cpp \
+    -o kurocat-input-helper ${LDFLAGS} $(pkg-config --cflags --libs gio-unix-2.0 libudev)
 }
 
 package() {
   cd "KuroCat-${pkgver}"
   install -Dm755 kurocat "$pkgdir/usr/bin/kurocat"
+  install -Dm755 kurocat-input-helper "$pkgdir/usr/lib/kurocat/kurocat-input-helper"
+  install -Dm644 linux/systemd/kurocat-input-helper.service "$pkgdir/usr/lib/systemd/system/kurocat-input-helper.service"
+  install -Dm644 linux/sysusers.d/kurocat-input.conf "$pkgdir/usr/lib/sysusers.d/kurocat-input.conf"
+  install -Dm644 linux/dbus/org.kurocat.Input1.conf "$pkgdir/usr/share/dbus-1/system.d/org.kurocat.Input1.conf"
+  install -Dm644 linux/dbus/org.kurocat.Input1.service "$pkgdir/usr/share/dbus-1/system-services/org.kurocat.Input1.service"
+  install -Dm644 linux/polkit/org.kurocat.input.policy "$pkgdir/usr/share/polkit-1/actions/org.kurocat.input.policy"
   install -Dm644 linux/kurocat.desktop "$pkgdir/usr/share/applications/kurocat.desktop"
   install -Dm644 linux/kurocat.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/kurocat.svg"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

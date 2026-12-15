@@ -24,6 +24,10 @@
 #include <unistd.h>
 #include <poll.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <gio/gio.h>
+#include <gio/gunixfdlist.h>
+#include "InputBrokerProtocol.hpp"
 #include <linux/input.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/XInput2.h>
@@ -61,6 +65,9 @@ public:
 
     std::atomic<bool> isXI2Active{false};
     std::atomic<bool> isEvdevActive{false};
+    std::atomic<bool> isEvdevViaHelper{false};
+    std::atomic<bool> inputAuthorizationDenied{false};
+    std::atomic<bool> inputHelperUnavailable{false};
 
     std::function<void(PhysicalKey, uint16_t)> onKeyDown;
     std::function<void(PhysicalKey)> onKeyUp;
@@ -94,7 +101,7 @@ public:
     bool isWaylandSession() const { return waylandSession_; }
     bool hasCompletedInitialEvdevScan() const { return evdevScanDone_.load(); }
     bool needsPermissionHint() const {
-        return waylandSession_ && !isEvdevActive.load() && evdevOpenFailures_.load() > 0;
+        return false;
     }
 
     /// Closes existing evdev descriptors and re-enumerates /dev/input/event* on evdevThread_,
@@ -115,7 +122,23 @@ public:
         return isEvdevActive.load();
     }
 
+    bool canRetryInputAuthorization() const {
+        return waylandSession_ && (inputAuthorizationDenied || inputHelperUnavailable);
+    }
+
+    void retryInputAuthorization() {
+        if (!canRetryInputAuthorization() || !running_) return;
+        if (evdevThread_.joinable()) evdevThread_.join();
+        inputAuthorizationDenied = false;
+        inputHelperUnavailable = false;
+        evdevThread_ = std::thread([this]() { runEvdevLoop(); });
+    }
+
     std::string statusText() const {
+        if (isEvdevViaHelper && isEvdevActive) return kuro_i18n::tr("🟢 Wayland 输入已授权", "🟢 Wayland input authorized", "🟢 Ввод Wayland разрешён");
+        if (isEvdevViaHelper) return kuro_i18n::tr("⏸️ 输入授权有效，会话暂停或无设备", "⏸️ Authorized; session paused or no input devices", "⏸️ Разрешено; сеанс приостановлен или нет устройств");
+        if (inputAuthorizationDenied) return kuro_i18n::tr("⚠️ 输入授权被拒绝", "⚠️ Input authorization denied", "⚠️ В доступе отказано");
+        if (inputHelperUnavailable) return kuro_i18n::tr("⚠️ 输入 helper 不可用", "⚠️ Input helper unavailable", "⚠️ Input helper недоступен");
         if (isEvdevActive && isXI2Active) return kuro_i18n::tr("🟢 硬件全状态监听中 (evdev + XInput2)", "🟢 Hardware input active (evdev + XInput2)", "🟢 Аппаратный ввод активен (evdev + XInput2)");
         if (isEvdevActive) return kuro_i18n::tr("🟢 内核硬件监听中 (evdev Wayland/X11)", "🟢 Kernel input active (evdev Wayland/X11)", "🟢 Ввод через ядро активен (evdev Wayland/X11)");
         if (isXI2Active) {
@@ -477,6 +500,9 @@ private:
     bool hasEvdevHwSnapshot_ = false;
     bool hasXi2HwSnapshot_ = false;
     std::deque<double> recentKeyTimes_;
+    std::unordered_set<PhysicalKey> brokerKeys_;
+    int brokerMouseMask_ = 0;
+    enum class BrokerResult { Connected, Denied, Unavailable };
 
     void pushKey(PhysicalKey k, bool isDown, bool fromEvdev, uint16_t keycode) {
         if (k == PhysicalKey::None) return;
@@ -705,6 +731,13 @@ private:
     }
 
     void runEvdevLoop() {
+        if (waylandSession_) {
+            const BrokerResult result = runInputBroker();
+            if (result == BrokerResult::Denied) inputAuthorizationDenied = true;
+            else if (result == BrokerResult::Unavailable) inputHelperUnavailable = true;
+            evdevScanDone_ = true;
+            return;
+        }
         auto closeFds = [](std::vector<int>& fds) {
             for (int fd : fds) close(fd);
             fds.clear();
@@ -840,5 +873,129 @@ private:
             std::lock_guard<std::mutex> lk(evdevWakeMu_);
         }
         evdevWakeCv_.notify_all();
+    }
+    BrokerResult runInputBroker() {
+        GError* error = nullptr;
+        GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &error);
+        if (!bus) {
+            if (error) g_error_free(error);
+            return BrokerResult::Unavailable;
+        }
+
+        GUnixFDList* fdList = nullptr;
+        const char* sessionId = g_getenv("XDG_SESSION_ID");
+        GVariant* reply = g_dbus_connection_call_with_unix_fd_list_sync(
+            bus, "org.kurocat.Input1", "/org/kurocat/Input1", "org.kurocat.Input1", "Acquire",
+            g_variant_new("(s)", sessionId ? sessionId : ""), G_VARIANT_TYPE("(h)"),
+            G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &fdList,
+            nullptr, &error);
+        if (!reply) {
+            g_object_unref(bus);
+            BrokerResult result = BrokerResult::Unavailable;
+            if (error) {
+                gchar* remoteName = g_dbus_error_get_remote_error(error);
+                if (remoteName && std::strstr(remoteName, ".NotAuthorized")) result = BrokerResult::Denied;
+                g_free(remoteName);
+                g_error_free(error);
+            }
+            if (fdList) g_object_unref(fdList);
+            return result;
+        }
+
+        gint handle = -1;
+        g_variant_get(reply, "(h)", &handle);
+        g_variant_unref(reply);
+        if (!fdList || handle < 0) {
+            if (fdList) g_object_unref(fdList);
+            g_object_unref(bus);
+            return BrokerResult::Unavailable;
+        }
+        int fd = g_unix_fd_list_get(fdList, handle, &error);
+        g_object_unref(fdList);
+        if (fd < 0) {
+            if (error) g_error_free(error);
+            g_object_unref(bus);
+            return BrokerResult::Unavailable;
+        }
+        const int fdFlags = fcntl(fd, F_GETFD);
+        if (fdFlags >= 0) fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC);
+        const int statusFlags = fcntl(fd, F_GETFL);
+        if (statusFlags >= 0) fcntl(fd, F_SETFL, statusFlags | O_NONBLOCK);
+
+        isEvdevViaHelper = true;
+        brokerKeys_.clear();
+        brokerMouseMask_ = 0;
+        pollfd pfd{fd, POLLIN, 0};
+        bool brokerAlive = true;
+        while (running_ && brokerAlive) {
+            pfd.revents = 0;
+            const int ready = poll(&pfd, 1, 25);
+            if (ready < 0 && errno == EINTR) continue;
+            if (ready < 0 || (pfd.revents & (POLLHUP | POLLERR | POLLNVAL))) break;
+            if (!(pfd.revents & POLLIN)) continue;
+            for (;;) {
+                InputBrokerMessage message{};
+                const ssize_t bytes = recv(fd, &message, sizeof(message), MSG_DONTWAIT);
+                if (bytes == static_cast<ssize_t>(sizeof(message))) {
+                    if (message.magic != KUROCAT_INPUT_BROKER_MAGIC ||
+                        message.version != KUROCAT_INPUT_BROKER_VERSION ||
+                        message.type < static_cast<uint16_t>(InputBrokerMessageType::State) ||
+                        message.type > static_cast<uint16_t>(InputBrokerMessageType::Suspended)) {
+                        brokerAlive = false;
+                        break;
+                    }
+                    applyBrokerMessage(message);
+                    continue;
+                }
+                if (bytes >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+                    brokerAlive = false;
+                }
+                break;
+            }
+        }
+        close(fd);
+        g_object_unref(bus);
+        isEvdevActive = false;
+        isEvdevViaHelper = false;
+        applyBrokerMessage(InputBrokerMessage{});
+        return running_ ? BrokerResult::Unavailable : BrokerResult::Connected;
+    }
+
+    void applyBrokerMessage(const InputBrokerMessage& message) {
+        std::unordered_set<PhysicalKey> keys;
+        const bool suspended = message.type == static_cast<uint16_t>(InputBrokerMessageType::Suspended);
+        if (!suspended && message.magic == KUROCAT_INPUT_BROKER_MAGIC) {
+            for (size_t index = 0; index < static_cast<size_t>(PhysicalKey::None); ++index) {
+                if (message.pressedKeys[index / 64] & (uint64_t{1} << (index % 64))) {
+                    keys.insert(static_cast<PhysicalKey>(index));
+                }
+            }
+        }
+
+        for (PhysicalKey key : brokerKeys_) {
+            if (!keys.count(key)) pushKey(key, false, true, x11KeycodeForPhysicalKey(key));
+        }
+        for (PhysicalKey key : keys) {
+            if (!brokerKeys_.count(key)) pushKey(key, true, true, x11KeycodeForPhysicalKey(key));
+        }
+        const int newMouseMask = suspended ? 0 : static_cast<int>(message.mouseButtons & 0x7u);
+        for (int button = 0; button < 3; ++button) {
+            const int bit = 1 << button;
+            if ((brokerMouseMask_ & bit) != (newMouseMask & bit)) pushMouseBtn(button, (newMouseMask & bit) != 0, true);
+        }
+        brokerKeys_.swap(keys);
+        brokerMouseMask_ = static_cast<int>(newMouseMask);
+
+        const bool helperActive = !suspended && (message.flags & KUROCAT_INPUT_BROKER_FLAG_ACTIVE) != 0;
+        isEvdevActive = helperActive;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            evdevHwKeys_ = brokerKeys_;
+            evdevHwMouseMask_ = brokerMouseMask_;
+            evdevHwStamp_ = nowSeconds();
+            hasEvdevHwSnapshot_ = helperActive;
+            evdevRelX_ += static_cast<float>(suspended ? 0 : message.relativeX);
+            evdevRelY_ += static_cast<float>(suspended ? 0 : message.relativeY);
+        }
     }
 };

@@ -3630,9 +3630,9 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
     auto tr = [&](const char* zh, const char* eng, const char* ru) -> const char* { return kuro_i18n::pick(lang, zh, eng, ru); };
 
     addDisabled(app.input.statusText());
-    if (app.input.isWaylandSession() && !app.input.isEvdevActive) {
-        addAction(tr("🔧 输入权限说明 / 重试检测…", "🔧 Input Permission Guide / Retry…", "🔧 Права ввода / Повторить…"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
-            if (g_app) showInputPermissionHintDialog(*g_app, true);
+    if (app.input.canRetryInputAuthorization()) {
+        addAction(tr("重试键鼠输入授权", "Retry keyboard and mouse authorization", "Повторить запрос разрешения ввода"), G_CALLBACK(+[](GtkMenuItem*, gpointer) {
+            if (g_app) g_app->input.retryInputAuthorization();
         }));
     }
     {

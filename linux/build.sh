@@ -10,10 +10,12 @@ echo "==> Building KuroCat for Linux (C++17 / GTK3 + Cairo + XInput2 + evdev)...
 g++ -std=c++17 -O2 -Wall -Wextra \
     "$ROOT/src/main.cpp" \
     -o "$OUT" \
-    $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi sqlite3) \
+    $(pkg-config --cflags --libs gtk+-3.0 cairo x11 xi sqlite3 gio-unix-2.0) \
     -lpthread -ldl
 
+g++ -std=c++17 -O2 -Wall -Wextra "$ROOT/helper/input_helper.cpp" -o "$ROOT/kurocat-input-helper" $(pkg-config --cflags --libs gio-unix-2.0 libudev)
 strip "$OUT" || true
+strip "$ROOT/kurocat-input-helper" || true
 
 # Report the newest glibc symbol the binary needs (must stay <= 2.28 for 统信 UOS 20 / 麒麟 V10).
 if command -v objdump >/dev/null 2>&1; then
