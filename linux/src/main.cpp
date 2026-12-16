@@ -185,6 +185,7 @@ struct LinuxApp {
     Pt lastHoverCanvas = { 0.0f, 0.0f };
     std::string statsDay;
     int todayPetSessions = 0;
+    std::array<int, 3> todayMouseClicks{};
     int lastSavedPetSessions = 0;
     float pinchStartScale = 1.0f;
     GtkGesture* zoomGesture = nullptr;
@@ -3507,6 +3508,7 @@ struct StatsWindow {
     GtkWidget* to;
     GtkWidget* keys;
     GtkWidget* pets;
+    GtkWidget* clicks;
     GtkWidget* output;
 };
 
@@ -3536,17 +3538,29 @@ static void refreshStatsWindow(StatsWindow* window) {
     }
     if (g_app && g_app->statsDay >= from && g_app->statsDay <= to) {
         rows.erase(std::remove_if(rows.begin(), rows.end(), [](const StatsRow& row) { return row.day == g_app->statsDay; }), rows.end());
-        rows.push_back({g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->todayPetSessions});
+        rows.push_back({g_app->statsDay, g_app->input.totalKeystrokesToday, g_app->todayPetSessions, g_app->todayMouseClicks});
     }
     std::sort(rows.begin(), rows.end(), [](const StatsRow& a, const StatsRow& b) { return a.day > b.day; });
     bool showKeys = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(window->keys));
     bool showPets = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(window->pets));
+    bool showClicks = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(window->clicks));
     std::string text;
     long long totalKeys = 0, totalPets = 0;
+    std::array<long long, 3> totalClicks{};
+    bool missingClicks = false;
+    const char* clickNames[] = { kuro_i18n::tr("左键", "Left", "Левая"),
+        kuro_i18n::tr("右键", "Right", "Правая"), kuro_i18n::tr("中键", "Middle", "Средняя") };
     for (const auto& row : rows) {
         text += row.day;
         if (showKeys) text += "   " + std::string(kuro_i18n::tr("击键", "Keys", "Нажатия")) + ": " + std::to_string(row.keys);
         if (showPets) text += "   " + std::string(kuro_i18n::tr("摸猫", "Pets", "Поглаживания")) + ": " + std::to_string(row.pets);
+        if (showClicks) {
+            for (size_t i = 0; i < row.clicks.size(); ++i) {
+                text += "   " + std::string(clickNames[i]) + ": ";
+                if (row.clicks[i] < 0) { text += "—"; missingClicks = true; }
+                else { text += std::to_string(row.clicks[i]); totalClicks[i] += row.clicks[i]; }
+            }
+        }
         text += "\n";
         totalKeys += row.keys;
         totalPets += row.pets;
@@ -3554,6 +3568,11 @@ static void refreshStatsWindow(StatsWindow* window) {
     std::string summary = kuro_i18n::tr("范围合计", "Range total", "Итого за период");
     if (showKeys) summary += "   " + std::string(kuro_i18n::tr("击键", "Keys", "Нажатия")) + ": " + std::to_string(totalKeys);
     if (showPets) summary += "   " + std::string(kuro_i18n::tr("摸猫", "Pets", "Поглаживания")) + ": " + std::to_string(totalPets);
+    if (showClicks) {
+        for (size_t i = 0; i < totalClicks.size(); ++i)
+            summary += "   " + std::string(clickNames[i]) + ": " + std::to_string(totalClicks[i]);
+        if (missingClicks) summary += "\n" + std::string(kuro_i18n::tr("— 表示旧记录没有点击数据", "— means click data was not recorded", "— нет данных о нажатиях"));
+    }
     const double days = static_cast<double>(g_date_get_julian(&dateTo) - g_date_get_julian(&dateFrom) + 1);
     char average[128];
     if (showKeys) {
@@ -3591,10 +3610,13 @@ static void showStatsWindow() {
     gtk_box_pack_start(GTK_BOX(box), filters, FALSE, FALSE, 6);
     state->keys = gtk_check_button_new_with_label(kuro_i18n::tr("击键", "Keys", "Нажатия"));
     state->pets = gtk_check_button_new_with_label(kuro_i18n::tr("摸猫", "Pets", "Поглаживания"));
+    state->clicks = gtk_check_button_new_with_label(kuro_i18n::tr("鼠标点击", "Mouse clicks", "Клики мыши"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(state->keys), TRUE);
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(state->pets), TRUE);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(state->clicks), TRUE);
     gtk_box_pack_start(GTK_BOX(filters), state->keys, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(filters), state->pets, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(filters), state->clicks, FALSE, FALSE, 0);
     GtkWidget* query = gtk_button_new_with_label(kuro_i18n::tr("查询", "Query", "Показать"));
     gtk_box_pack_start(GTK_BOX(filters), query, FALSE, FALSE, 0);
     GtkWidget* scroll = gtk_scrolled_window_new(nullptr, nullptr);
@@ -3642,6 +3664,12 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
         addDisabled(TS("今日击键 " + today + "  ·  KPM " + kpm + "  ·  今日摸猫 " + todayPets,
                        "Today " + today + "  ·  KPM " + kpm + "  ·  Pets today " + todayPets,
                        "Сегодня " + today + "  ·  KPM " + kpm + "  ·  Поглаживания сегодня " + todayPets));
+        const std::string left = std::to_string(app.todayMouseClicks[0]);
+        const std::string right = std::to_string(app.todayMouseClicks[1]);
+        const std::string middle = std::to_string(app.todayMouseClicks[2]);
+        addDisabled(TS("今日鼠标：左 " + left + "  ·  右 " + right + "  ·  中 " + middle,
+                       "Mouse today: left " + left + "  ·  right " + right + "  ·  middle " + middle,
+                       "Мышь сегодня: левая " + left + "  ·  правая " + right + "  ·  средняя " + middle));
     }
     addSep();
 
@@ -4342,7 +4370,7 @@ static void scheduleStatsHour(LinuxApp* app) {
     g_timeout_add(std::max(1u, delay), +[](gpointer data) -> gboolean {
         auto* current = static_cast<LinuxApp*>(data);
         CatSettings::saveStats(current->statsDay, current->input.totalKeystrokesToday,
-                               current->todayPetSessions, current->physics.totalPetSessions);
+                               current->todayPetSessions, current->physics.totalPetSessions, current->todayMouseClicks);
         scheduleStatsHour(current);
         return G_SOURCE_REMOVE;
     }, app);
@@ -4850,7 +4878,7 @@ int main(int argc, char** argv) {
     app.keySound.configurePurr(app.settings.purrMode, app.settings.purrVolume);
     SkinLibrary::customDir() = app.settings.customSkinsDir;
     KeyboardLayout::levelKeyboard() = app.settings.levelKeyboard;
-    CatSettings::loadStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
+    CatSettings::loadStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions, app.todayMouseClicks);
     app.lastSavedPetSessions = app.physics.totalPetSessions;
     scheduleStatsHour(&app);
     app.skins.reload();
@@ -4878,15 +4906,17 @@ int main(int argc, char** argv) {
         if (app.passwordFocus.suppressKeyVisuals()) return;
         std::string today = CatSettings::todayDateString();
         if (today != app.statsDay) {
-            StatsHistory::archive({app.statsDay, std::max(0, app.input.totalKeystrokesToday - 1), app.todayPetSessions});
+            StatsHistory::archive({app.statsDay, std::max(0, app.input.totalKeystrokesToday - 1), app.todayPetSessions, app.todayMouseClicks});
             std::vector<StatsRow> prior;
             StatsHistory::read(today, today, &prior);
             app.statsDay = today;
             app.input.totalKeystrokesToday = 1 + (prior.empty() ? 0 : prior[0].keys);
             app.todayPetSessions = prior.empty() ? 0 : prior[0].pets;
-            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
+            for (size_t i = 0; i < app.todayMouseClicks.size(); ++i)
+                app.todayMouseClicks[i] = prior.empty() ? 0 : std::max(0, prior[0].clicks[i]);
+            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions, app.todayMouseClicks);
         } else if (app.input.totalKeystrokesToday % 1000 == 0) {
-            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
+            CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions, app.todayMouseClicks);
         }
         auto label = app.settings.showKeyBadges ? layoutKeyBadge(k, keycode) : std::string{};
         app.physics.triggerKeyDown(k, app.settings, activeSkin(app).typingStyle, &app.input, label);
@@ -4904,6 +4934,7 @@ int main(int argc, char** argv) {
         if (!app.passwordFocus.suppressKeyVisuals()) app.keySound.keyUp(isWideKeySound(k));
     };
     app.input.onMouseClick = [&](int btn, bool down) {
+        if (down && btn >= 0 && btn < 3) ++app.todayMouseClicks[btn];
         if (down) dismissEditBoxOnOutsideClick(app);
         app.physics.triggerMouseClick(btn, down, app.settings, activeSkin(app).renderStyle);
     };
@@ -5016,7 +5047,7 @@ int main(int argc, char** argv) {
         app.x11AppFocusFilterInstalled = false;
     }
     stopMusicPoller();
-    CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions);
+    CatSettings::saveStats(app.statsDay, app.input.totalKeystrokesToday, app.todayPetSessions, app.physics.totalPetSessions, app.todayMouseClicks);
     app.input.stop();
     releaseSingleInstance();
     g_app = nullptr;

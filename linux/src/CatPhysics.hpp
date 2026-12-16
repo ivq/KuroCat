@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <array>
 #include <vector>
 #include <unordered_map>
 #include <random>
@@ -234,16 +235,19 @@ struct CatSettings {
         return buf;
     }
 
-    static void loadStats(std::string& day, int& todayKeys, int& todayPets, int& petCount) {
+    static void loadStats(std::string& day, int& todayKeys, int& todayPets, int& petCount,
+                          std::array<int, 3>& clicks) {
         day = todayDateString();
         todayKeys = 0;
         todayPets = 0;
         petCount = 0;
+        clicks.fill(0);
         std::ifstream f(configPath() + "/stats.ini");
         if (!f.is_open()) return;
         std::string savedDay;
         int savedKeys = 0;
         int savedPets = 0;
+        std::array<int, 3> savedClicks{};
         std::string line;
         while (std::getline(f, line)) {
             auto eq = line.find('=');
@@ -254,16 +258,21 @@ struct CatSettings {
                 if (k == "statsDay") savedDay = v;
                 else if (k == "todayKeys") savedKeys = std::max(0, std::stoi(v));
                 else if (k == "todayPets") savedPets = std::max(0, std::stoi(v));
+                else if (k == "todayLeftClicks") savedClicks[0] = std::max(0, std::stoi(v));
+                else if (k == "todayRightClicks") savedClicks[1] = std::max(0, std::stoi(v));
+                else if (k == "todayMiddleClicks") savedClicks[2] = std::max(0, std::stoi(v));
                 else if (k == "petCount") petCount = std::max(0, std::stoi(v));
             } catch (...) {}
         }
         if (savedDay == day) {
             todayKeys = savedKeys;
             todayPets = savedPets;
+            clicks = savedClicks;
         }
     }
 
-    static void saveStats(const std::string& day, int todayKeys, int todayPets, int petCount) {
+    static void saveStats(const std::string& day, int todayKeys, int todayPets, int petCount,
+                          const std::array<int, 3>& clicks) {
         std::string dir = configPath();
         std::string parent = dir.substr(0, dir.find_last_of('/'));
         mkdir(parent.c_str(), 0755);
@@ -273,6 +282,9 @@ struct CatSettings {
         f << "statsDay=" << day << "\n"
           << "todayKeys=" << std::max(0, todayKeys) << "\n"
           << "todayPets=" << std::max(0, todayPets) << "\n"
+          << "todayLeftClicks=" << std::max(0, clicks[0]) << "\n"
+          << "todayRightClicks=" << std::max(0, clicks[1]) << "\n"
+          << "todayMiddleClicks=" << std::max(0, clicks[2]) << "\n"
           << "petCount=" << std::max(0, petCount) << "\n";
     }
 
